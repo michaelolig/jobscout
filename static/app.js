@@ -2,6 +2,7 @@
 
 let allJobs = [];
 let resumeUpdatedAt = null;
+let activePanelJobId = null;
 let activeFilters = new Set(['New', 'Applied', 'Interviewing', 'Offer']);
 let currentSort = {
     column: 'created_at',
@@ -305,7 +306,7 @@ function toggleRow(jobId) {
 async function analyzeMatch(jobId, event) {
     event.stopPropagation();
 
-    const btn = document.getElementById(`match-btn-${jobId}`);
+    const btn = event.target.closest('button');
     const originalText = btn.innerHTML;
 
     btn.disabled = true;
@@ -385,7 +386,7 @@ function renderJobRow(job) {
 
     // Main row
     const mainRow = `
-        <tr id="main-row-${job.id}" onclick="toggleRow(${job.id})">
+        <tr id="main-row-${job.id}" onclick="openDetailPanel(${job.id})">
             <td class="text-center">
                 <svg id="chevron-${job.id}" class="chevron-icon w-4 h-4 inline-block" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
@@ -839,6 +840,296 @@ function toggleMobileCard(jobId) {
     }
 }
 
+// ================================================================
+// Detail Panel (desktop)
+// ================================================================
+
+// Open detail panel for a job (or toggle closed if same job)
+function openDetailPanel(jobId) {
+    // Toggle: clicking the same row closes the panel
+    if (activePanelJobId === jobId) {
+        closeDetailPanel();
+        return;
+    }
+
+    const job = allJobs.find(j => j.id === jobId);
+    if (!job) return;
+
+    // Remove highlight from previous row
+    if (activePanelJobId !== null) {
+        const prevRow = document.getElementById(`main-row-${activePanelJobId}`);
+        if (prevRow) prevRow.classList.remove('row-expanded');
+    }
+
+    // Highlight the new row
+    const mainRow = document.getElementById(`main-row-${jobId}`);
+    if (mainRow) mainRow.classList.add('row-expanded');
+
+    // Populate panel content
+    document.getElementById('detailPanelBody').innerHTML = renderPanelContent(job);
+    document.getElementById('detailPanelFooter').innerHTML = renderPanelFooter(job);
+
+    // Show panel
+    document.getElementById('detailPanel').classList.add('open');
+    document.getElementById('detailPanelOverlay').classList.add('visible');
+    document.body.classList.add('panel-open');
+
+    activePanelJobId = jobId;
+}
+
+// Close the detail panel
+function closeDetailPanel() {
+    if (activePanelJobId !== null) {
+        const row = document.getElementById(`main-row-${activePanelJobId}`);
+        if (row) row.classList.remove('row-expanded');
+    }
+
+    document.getElementById('detailPanel').classList.remove('open');
+    document.getElementById('detailPanelOverlay').classList.remove('visible');
+    document.body.classList.remove('panel-open');
+
+    activePanelJobId = null;
+}
+
+// Refresh the panel content after data reload (e.g. status change)
+function refreshDetailPanel() {
+    const job = allJobs.find(j => j.id === activePanelJobId);
+    if (job && activeFilters.has(job.status)) {
+        // Re-highlight the row (DOM was re-rendered)
+        const row = document.getElementById(`main-row-${activePanelJobId}`);
+        if (row) row.classList.add('row-expanded');
+        // Update panel with fresh data
+        document.getElementById('detailPanelBody').innerHTML = renderPanelContent(job);
+        document.getElementById('detailPanelFooter').innerHTML = renderPanelFooter(job);
+    } else {
+        // Job was deleted or filtered out
+        closeDetailPanel();
+    }
+}
+
+// Render the panel body content for a job
+function renderPanelContent(job) {
+    const requiredSkills = job.required_skills || [];
+    const niceToHaveSkills = job.nice_to_have_skills || [];
+    const responsibilities = job.key_responsibilities || [];
+    const redFlags = job.red_flags || [];
+    const matchingSkills = job.matching_skills || [];
+    const missingSkills = job.missing_skills || [];
+    const statusClass = `status-${job.status.toLowerCase()}`;
+    const dateAdded = new Date(job.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+
+    let matchScoreColor = 'text-gray-600';
+    let matchScoreBarColor = 'bg-gray-400';
+    if (job.match_score >= 70) {
+        matchScoreColor = 'text-green-600';
+        matchScoreBarColor = 'bg-green-500';
+    } else if (job.match_score >= 55) {
+        matchScoreColor = 'text-yellow-600';
+        matchScoreBarColor = 'bg-yellow-500';
+    } else if (job.match_score !== null) {
+        matchScoreColor = 'text-red-600';
+        matchScoreBarColor = 'bg-red-500';
+    }
+
+    const isStale = isMatchStale(job);
+
+    return `
+        <!-- Header -->
+        <div class="mb-6 pb-4 border-b border-gray-200">
+            <div class="flex items-start justify-between mb-3">
+                <div>
+                    <h2 class="text-xl font-bold text-gray-900">${job.company}</h2>
+                    <p class="text-gray-600 mt-1">${job.position}</p>
+                    <p class="text-xs text-gray-400 mt-1">Added ${dateAdded}</p>
+                </div>
+                <select onchange="updateStatus(${job.id}, this.value)" class="status-select badge ${statusClass}">
+                    <option value="New" ${job.status === 'New' ? 'selected' : ''}>New</option>
+                    <option value="Applied" ${job.status === 'Applied' ? 'selected' : ''}>Applied</option>
+                    <option value="Interviewing" ${job.status === 'Interviewing' ? 'selected' : ''}>Interviewing</option>
+                    <option value="Offer" ${job.status === 'Offer' ? 'selected' : ''}>Offer</option>
+                    <option value="Rejected" ${job.status === 'Rejected' ? 'selected' : ''}>Rejected</option>
+                    <option value="Withdrawn" ${job.status === 'Withdrawn' ? 'selected' : ''}>Withdrawn</option>
+                </select>
+            </div>
+            ${job.url ? `
+                <a href="${job.url}" target="_blank" class="text-blue-600 hover:text-blue-800 text-sm font-medium inline-flex items-center gap-1">
+                    View Job Posting
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path>
+                    </svg>
+                </a>
+            ` : ''}
+        </div>
+
+        ${job.analysis_summary ? `
+            <div class="mb-5 p-4 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg border border-blue-100">
+                <p class="text-sm text-gray-700"><span class="font-semibold">Summary:</span> ${job.analysis_summary}</p>
+            </div>
+        ` : ''}
+
+        ${job.match_score !== null && job.match_score !== undefined ? `
+            ${isStale ? `
+                <div class="mb-4 p-3 bg-orange-50 rounded-lg border border-orange-200 flex items-start gap-3">
+                    <svg class="w-5 h-5 text-orange-600 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                    </svg>
+                    <div class="flex-1">
+                        <p class="text-sm font-semibold text-orange-900">Outdated Match Score</p>
+                        <p class="text-xs text-orange-700 mt-1">Your resume has been updated since this match was analyzed.</p>
+                    </div>
+                    <button onclick="analyzeMatch(${job.id}, event)"
+                        class="text-xs px-3 py-1.5 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition whitespace-nowrap">
+                        Refresh Match
+                    </button>
+                </div>
+            ` : ''}
+            <div class="mb-5 p-4 bg-gradient-to-r from-purple-50 to-pink-50 rounded-lg border border-purple-200 ${isStale ? 'opacity-60' : ''}">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-sm font-bold text-purple-900">Resume Match Score</span>
+                    <span class="text-2xl font-bold ${matchScoreColor}">${job.match_score}%</span>
+                </div>
+                <div class="match-progress mb-2">
+                    <div class="match-progress-bar ${matchScoreBarColor}" style="width: ${job.match_score}%"></div>
+                </div>
+                ${job.match_summary ? `<p class="text-xs text-gray-700 mt-2">${job.match_summary}</p>` : ''}
+            </div>
+        ` : `
+            <div class="mb-5">
+                <button onclick="analyzeMatch(${job.id}, event)"
+                    class="w-full text-sm px-4 py-2.5 bg-purple-100 text-purple-700 rounded-lg hover:bg-purple-200 transition font-medium">
+                    Analyze Match with Resume
+                </button>
+            </div>
+        `}
+
+        <div class="grid grid-cols-1 gap-4 mb-5" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));">
+            ${requiredSkills.length > 0 ? `
+                <div class="bg-green-50 p-4 rounded-lg border border-green-100">
+                    <h4 class="font-bold text-gray-900 mb-3 flex items-center gap-2 text-sm">
+                        <svg class="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                        Required Skills
+                    </h4>
+                    <div class="flex flex-wrap gap-2">
+                        ${requiredSkills.map(skill => `<span class="px-2 py-1 bg-green-200 text-green-900 text-xs font-semibold rounded-full">${skill}</span>`).join('')}
+                    </div>
+                </div>
+            ` : ''}
+
+            ${niceToHaveSkills.length > 0 ? `
+                <div class="bg-blue-50 p-4 rounded-lg border border-blue-100">
+                    <h4 class="font-bold text-gray-900 mb-3 flex items-center gap-2 text-sm">
+                        <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                        </svg>
+                        Nice to Have
+                    </h4>
+                    <div class="flex flex-wrap gap-2">
+                        ${niceToHaveSkills.map(skill => `<span class="px-2 py-1 bg-blue-200 text-blue-900 text-xs font-semibold rounded-full">${skill}</span>`).join('')}
+                    </div>
+                </div>
+            ` : ''}
+
+            ${matchingSkills.length > 0 ? `
+                <div class="bg-purple-50 p-4 rounded-lg border border-purple-100">
+                    <h4 class="font-bold text-gray-900 mb-3 flex items-center gap-2 text-sm">
+                        <svg class="w-4 h-4 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                        </svg>
+                        Your Matching Skills
+                    </h4>
+                    <div class="flex flex-wrap gap-2">
+                        ${matchingSkills.map(skill => `<span class="px-2 py-1 bg-purple-200 text-purple-900 text-xs font-semibold rounded-full">${skill}</span>`).join('')}
+                    </div>
+                </div>
+            ` : ''}
+
+            ${missingSkills.length > 0 ? `
+                <div class="bg-orange-50 p-4 rounded-lg border border-orange-100">
+                    <h4 class="font-bold text-gray-900 mb-3 flex items-center gap-2 text-sm">
+                        <svg class="w-4 h-4 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                        </svg>
+                        Skills to Develop
+                    </h4>
+                    <div class="flex flex-wrap gap-2">
+                        ${missingSkills.map(skill => `<span class="px-2 py-1 bg-orange-200 text-orange-900 text-xs font-semibold rounded-full">${skill}</span>`).join('')}
+                    </div>
+                </div>
+            ` : ''}
+        </div>
+
+        ${responsibilities.length > 0 ? `
+            <div class="mb-5 bg-white p-4 rounded-lg border border-gray-200">
+                <h4 class="font-bold text-gray-900 mb-3 flex items-center gap-2 text-sm">
+                    <svg class="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path>
+                    </svg>
+                    Key Responsibilities
+                </h4>
+                <ul class="list-disc list-inside text-sm text-gray-700 space-y-1">
+                    ${responsibilities.map(resp => `<li>${resp}</li>`).join('')}
+                </ul>
+            </div>
+        ` : ''}
+
+        ${redFlags.length > 0 ? `
+            <div class="mb-5 p-4 bg-red-50 rounded-lg border border-red-200">
+                <h4 class="font-bold text-red-900 mb-3 flex items-center gap-2 text-sm">
+                    <svg class="w-4 h-4 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                    </svg>
+                    Potential Red Flags
+                </h4>
+                <ul class="list-disc list-inside text-sm text-red-700 space-y-1">
+                    ${redFlags.map(flag => `<li>${flag}</li>`).join('')}
+                </ul>
+            </div>
+        ` : ''}
+
+        ${job.description ? `
+            <div class="mb-5">
+                <button onclick="togglePanelDescription()" class="flex items-center gap-2 text-sm font-bold text-gray-700 mb-2 hover:text-gray-900 transition">
+                    <svg id="descChevron" class="w-4 h-4 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
+                    </svg>
+                    Full Job Description
+                </button>
+                <div id="panelDescription" class="hidden">
+                    <div class="p-4 bg-gray-50 rounded-lg border border-gray-200 text-sm text-gray-700 whitespace-pre-wrap max-h-96 overflow-y-auto">${job.description}</div>
+                </div>
+            </div>
+        ` : ''}
+    `;
+}
+
+// Render panel footer with delete button
+function renderPanelFooter(job) {
+    return `
+        <button onclick="deleteJob(${job.id}, '${job.company.replace(/'/g, "\\'")}', '${job.position.replace(/'/g, "\\'")}')"
+            class="w-full px-4 py-2.5 bg-red-600 text-white rounded-lg hover:bg-red-700 transition font-medium flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+            </svg>
+            Delete Job Application
+        </button>
+    `;
+}
+
+// Toggle job description visibility in the panel
+function togglePanelDescription() {
+    const desc = document.getElementById('panelDescription');
+    const chevron = document.getElementById('descChevron');
+    if (desc.classList.contains('hidden')) {
+        desc.classList.remove('hidden');
+        chevron.style.transform = 'rotate(90deg)';
+    } else {
+        desc.classList.add('hidden');
+        chevron.style.transform = 'rotate(0deg)';
+    }
+}
+
 // Toggle filter on/off
 function toggleFilter(status) {
     const btn = document.getElementById(`filter-${status}`);
@@ -960,6 +1251,11 @@ function filterAndDisplayJobs() {
         // Render mobile card view
         mobileContainer.classList.remove('hidden');
         mobileContainer.innerHTML = filteredJobs.map(job => renderMobileCard(job)).join('');
+    }
+
+    // Refresh detail panel if one is open
+    if (activePanelJobId !== null) {
+        refreshDetailPanel();
     }
 }
 
@@ -1144,6 +1440,25 @@ async function executeClearData() {
         showToast('Error clearing data: ' + error.message, 'error');
     }
 }
+
+// Close detail panel on ESC key
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && activePanelJobId !== null) {
+        closeDetailPanel();
+    }
+});
+
+// Close detail panel when clicking outside it
+document.addEventListener('click', (e) => {
+    if (activePanelJobId !== null) {
+        const panel = document.getElementById('detailPanel');
+        if (panel.contains(e.target)) return;
+        if (e.target.closest('tr[id^="main-row-"]')) return;
+        if (e.target.closest('.modal-backdrop')) return;
+        if (e.target.closest('.modal-content')) return;
+        closeDetailPanel();
+    }
+});
 
 // Load jobs on page load
 loadJobs();

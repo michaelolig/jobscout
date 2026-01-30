@@ -463,3 +463,129 @@
         display: none !important;
     }
 }
+
+/* ================================================================
+   Detail Panel - Desktop slide-in panel for job details
+   ================================================================ */
+
+/* Smooth content push when panel opens */
+body {
+    transition: margin-right 0.3s ease;
+}
+
+body.panel-open {
+    margin-right: min(900px, 60vw);
+    overflow-x: hidden;
+}
+
+/* Semi-transparent overlay (decorative, non-blocking) */
+.detail-panel-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.1);
+    z-index: 44;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+}
+
+.detail-panel-overlay.visible {
+    opacity: 1;
+}
+
+/* Panel container */
+.detail-panel {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 900px;
+    max-width: 60vw;
+    background: white;
+    z-index: 45;
+    transform: translateX(100%);
+    transition: transform 0.3s ease;
+    box-shadow: -4px 0 25px rgba(0, 0, 0, 0.15);
+    display: flex;
+    flex-direction: column;
+}
+
+.detail-panel.open {
+    transform: translateX(0);
+}
+
+/* Close button */
+.detail-panel-header {
+    display: flex;
+    justify-content: flex-end;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid #e5e7eb;
+    flex-shrink: 0;
+}
+
+.detail-panel-close {
+    font-size: 1.75rem;
+    line-height: 1;
+    color: #6b7280;
+    background: none;
+    border: none;
+    cursor: pointer;
+    width: 2.5rem;
+    height: 2.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.5rem;
+    transition: all 0.15s;
+}
+
+.detail-panel-close:hover {
+    color: #111827;
+    background: #f3f4f6;
+}
+
+/* Scrollable content area */
+.detail-panel-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 1.5rem;
+}
+
+/* Fixed footer */
+.detail-panel-footer {
+    padding: 1rem 1.5rem;
+    border-top: 1px solid #e5e7eb;
+    flex-shrink: 0;
+    background: #f9fafb;
+}
+
+/* Desktop: hide inline detail rows (panel replaces them) */
+@media (min-width: 769px) {
+    .job-table tbody tr[id^="details-row-"] {
+        display: none;
+    }
+
+    /* Hide chevron column - panel replaces row expansion */
+    .job-table th:nth-child(1),
+    .job-table td:nth-child(1) {
+        display: none;
+    }
+
+    /* Hide Date Added column - saves horizontal space */
+    .job-table th:nth-child(6),
+    .job-table td:nth-child(6) {
+        display: none;
+    }
+}
+
+/* Mobile: panel is completely hidden */
+@media (max-width: 768px) {
+    .detail-panel,
+    .detail-panel-overlay {
+        display: none !important;
+    }
+
+    body.panel-open {
+        margin-right: 0 !important;
+    }
+}
