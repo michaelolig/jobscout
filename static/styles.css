@@ -1,0 +1,465 @@
+/* JobScout Custom Styles */
+
+.badge {
+    @apply px-3 py-1 rounded-full text-xs font-semibold;
+}
+
+/* Status badge colors - match filter buttons exactly */
+.status-new { 
+    background-color: #2563eb !important; /* blue-600 */
+    color: white !important;
+}
+.status-applied { 
+    background-color: #ca8a04 !important; /* yellow-600 */
+    color: white !important;
+}
+.status-interviewing { 
+    background-color: #9333ea !important; /* purple-600 */
+    color: white !important;
+}
+.status-offer { 
+    background-color: #16a34a !important; /* green-600 */
+    color: white !important;
+}
+.status-rejected { 
+    background-color: #dc2626 !important; /* red-600 */
+    color: white !important;
+}
+.status-withdrawn { 
+    background-color: #4b5563 !important; /* gray-600 */
+    color: white !important;
+}
+
+/* Status badge select dropdown */
+.status-select {
+    appearance: none;
+    cursor: pointer;
+    border: none;
+    background: transparent;
+    padding: 0.25rem 0.75rem;
+    padding-right: 1.5rem;
+    border-radius: 9999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3E%3Cpath stroke='%23ffffff' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
+    background-position: right 0.25rem center;
+    background-repeat: no-repeat;
+    background-size: 1rem 1rem;
+}
+
+.status-select:hover {
+    opacity: 0.85;
+}
+
+.status-select:focus {
+    outline: 2px solid #3b82f6;
+    outline-offset: 2px;
+}
+
+/* Dropdown options should have standard white background */
+.status-select option {
+    background-color: white !important;
+    color: #1f2937 !important; /* gray-800 */
+    padding: 0.5rem;
+}
+
+/* Toast animation */
+@keyframes slideIn {
+    from {
+        transform: translateX(100%);
+        opacity: 0;
+    }
+    to {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+
+@keyframes slideOut {
+    from {
+        transform: translateX(0);
+        opacity: 1;
+    }
+    to {
+        transform: translateX(100%);
+        opacity: 0;
+    }
+}
+
+.toast-enter {
+    animation: slideIn 0.3s ease-out forwards;
+}
+
+.toast-exit {
+    animation: slideOut 0.3s ease-in forwards;
+}
+
+/* Match score progress bar */
+.match-progress {
+    height: 8px;
+    background: #e5e7eb;
+    border-radius: 9999px;
+    overflow: hidden;
+}
+
+.match-progress-bar {
+    height: 100%;
+    transition: width 1s ease-out;
+}
+
+/* Skeleton loading */
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+}
+
+.skeleton {
+    animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    background: #e5e7eb;
+    border-radius: 0.375rem;
+}
+
+/* Sticky header */
+.sticky-header {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: white;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+/* Table styles */
+.job-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.job-table thead th {
+    position: sticky;
+    top: 0px;
+    background: #f9fafb;
+    z-index: 20;
+    padding: 12px 16px;
+    text-align: left;
+    font-weight: 600;
+    font-size: 0.875rem;
+    color: #374151;
+    border-bottom: 2px solid #e5e7eb;
+}
+
+.job-table thead th.sortable {
+    cursor: pointer;
+    user-select: none;
+}
+
+.job-table thead th.sortable:hover {
+    background-color: #f3f4f6;
+}
+
+.sort-icons {
+    display: inline-flex;
+    flex-direction: column;
+    margin-left: 0.25rem;
+    vertical-align: middle;
+}
+
+.sort-icon {
+    width: 0.75rem;
+    height: 0.75rem;
+    color: #d1d5db;
+    transition: color 0.2s;
+}
+
+.sort-icon.active {
+    color: #374151;
+}
+
+.job-table tbody tr {
+    border-bottom: 1px solid #e5e7eb;
+    cursor: pointer;
+    transition: background-color 0.15s;
+}
+
+.job-table tbody tr:hover {
+    background-color: #f9fafb;
+}
+
+.job-table tbody td {
+    padding: 10px 16px;
+    font-size: 0.875rem;
+}
+
+/* Expandable row details */
+.row-details {
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.3s ease-out;
+}
+
+.row-details.expanded {
+    max-height: 2000px;
+    transition: max-height 0.5s ease-in;
+}
+
+.row-expanded {
+    background-color: #f3f4f6 !important;
+    border-left: 3px solid #3b82f6;
+}
+
+/* Chevron icon for expandable rows */
+.chevron-icon {
+    display: inline-block;
+    transition: transform 0.3s ease;
+    color: #6b7280;
+}
+
+.chevron-icon.expanded {
+    transform: rotate(90deg);
+}
+
+/* Filter button states */
+.filter-btn {
+    cursor: pointer;
+}
+
+.filter-btn.filter-active {
+    font-weight: 700;
+}
+
+.filter-btn.filter-inactive {
+    opacity: 0.4;
+    filter: grayscale(50%);
+    font-weight: 400;
+}
+
+/* Details row should not have border or pointer cursor */
+.job-table tbody tr[id^="details-row-"] {
+    border-bottom: none;
+    cursor: default;
+}
+
+.job-table tbody tr[id^="details-row-"]:hover {
+    background-color: transparent;
+}
+
+/* Modal styles */
+.modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background-color: rgba(0, 0, 0, 0.5);
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+}
+
+.modal-content {
+    background: white;
+    border-radius: 0.75rem;
+    max-width: 48rem;
+    width: 100%;
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+}
+
+/* Logo styling */
+.logo-container {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.logo-img {
+    height: 60px;
+    width: auto;
+}
+
+/* Desktop Layout - Ensure proper display */
+@media (min-width: 769px) {
+    .sticky-header .container > div {
+        flex-wrap: nowrap;
+    }
+
+    .logo-container {
+        order: 0;
+    }
+
+    .sticky-header .container > div > div:nth-child(2) {
+        order: 0;
+        flex-basis: auto;
+    }
+
+    .sticky-header .container > div > div:last-child {
+        order: 0;
+    }
+}
+
+/* Mobile Responsive Design */
+@media (max-width: 768px) {
+    /* Header Layout - Stack logo/buttons, then filters */
+    .sticky-header .container > div {
+        flex-wrap: wrap;
+    }
+
+    /* Logo and action buttons row */
+    .logo-container {
+        order: 1;
+    }
+
+    .sticky-header .container > div > div:last-child {
+        order: 2;
+    }
+
+    /* Filters on second row */
+    .sticky-header .container > div > div:nth-child(2) {
+        order: 3;
+        flex-basis: 100%;
+        margin-top: 0.75rem;
+        padding: 0 !important;
+    }
+
+    /* Make filter buttons smaller on mobile */
+    .filter-btn {
+        font-size: 0.75rem;
+        padding: 0.375rem 0.75rem !important;
+    }
+
+    /* Action buttons more compact */
+    .sticky-header button {
+        font-size: 0.875rem;
+    }
+
+    .sticky-header button svg {
+        width: 1.25rem;
+        height: 1.25rem;
+    }
+
+    /* Hide desktop table view */
+    .job-table {
+        display: none;
+    }
+
+    /* Show mobile card view */
+    #mobileJobsContainer {
+        display: block !important;
+    }
+
+    /* Mobile job cards */
+    .mobile-job-card {
+        background: white;
+        border-radius: 0.75rem;
+        border: 1px solid #e5e7eb;
+        margin-bottom: 1rem;
+        overflow: hidden;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        transition: box-shadow 0.2s, transform 0.2s;
+    }
+
+    .mobile-job-card:active {
+        transform: scale(0.99);
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+    }
+
+    .mobile-job-card-header {
+        padding: 1rem;
+        cursor: pointer;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+        min-height: 44px; /* iOS touch target */
+    }
+
+    .mobile-job-card-expanded {
+        border-left: 3px solid #3b82f6;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    }
+
+    .mobile-job-card-content {
+        padding: 0 1rem 1rem;
+        border-top: 1px solid #f3f4f6;
+        background: #f9fafb;
+    }
+
+    .mobile-card-actions {
+        display: flex;
+        gap: 0.5rem;
+        margin-top: 0.75rem;
+    }
+
+    .mobile-card-actions button,
+    .mobile-card-actions select {
+        min-height: 44px; /* iOS touch target */
+        min-width: 44px;
+    }
+
+    /* Match score badge on mobile */
+    .mobile-match-score {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.375rem 0.75rem;
+        border-radius: 0.5rem;
+        font-weight: 600;
+        font-size: 0.875rem;
+    }
+
+    /* Mobile detail sections */
+    .mobile-detail-section {
+        margin-bottom: 1rem;
+        padding-bottom: 1rem;
+        border-bottom: 1px solid #e5e7eb;
+    }
+
+    .mobile-detail-section:last-child {
+        border-bottom: none;
+        margin-bottom: 0;
+        padding-bottom: 0;
+    }
+
+    .mobile-detail-label {
+        font-weight: 600;
+        font-size: 0.75rem;
+        color: #6b7280;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        margin-bottom: 0.5rem;
+    }
+
+    /* Adjust modal for mobile */
+    .modal-backdrop {
+        padding: 0;
+    }
+
+    .modal-content {
+        max-height: 100vh;
+        border-radius: 0;
+        height: 100%;
+    }
+
+    /* Logo sizing on mobile */
+    .logo-img {
+        height: 40px;
+    }
+
+    /* Toast notifications on mobile */
+    #toastContainer {
+        top: 1rem;
+        right: 1rem;
+        left: 1rem;
+        max-width: calc(100vw - 2rem);
+    }
+
+    #toastContainer > div {
+        min-width: auto;
+        width: 100%;
+    }
+}
+
+/* Desktop - hide mobile card container */
+@media (min-width: 769px) {
+    #mobileJobsContainer {
+        display: none !important;
+    }
+}
