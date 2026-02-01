@@ -91,29 +91,38 @@ Respond ONLY with valid JSON, no additional text."""
         """
         prompt = f"""Compare this resume against the job requirements and provide a realistic match analysis.
 
-CRITICAL CALIBRATION: You are scoring 15-20 points too low. Recruiters contact this candidate for roles you score at 55-65%. Adjust your scoring upward.
+SCORING CALIBRATION:
+When evaluating experienced professionals (7+ years in their field), recognize that:
+- Domain expertise and senior experience are highly valuable and transferable
+- Years in similar roles indicate proven capability and ability to learn new tools quickly
+- Focus on role type fit and domain alignment, not specific tool mismatches
+- Most technical skills within the same category are interchangeable (AWS vs Azure, React vs Vue, etc.)
 
-SCORING GUIDELINES:
-- 85-100: Exceptional - meets all required + most nice-to-haves
-- 70-84: Strong - meets most required, transferable skills cover gaps  
-- 55-69: Good - meets core requirements, some learnable gaps
-- 40-54: Moderate - relevant background, significant gaps
-- Below 40: Weak - fundamental mismatch
+SCORING BANDS:
+- 85-100: Exceptional fit - direct experience in nearly identical role, minimal to no gaps
+- 70-84: Strong fit - extensive relevant experience, any gaps are minor or learnable
+- 55-69: Good fit - solid relevant background, some skill/experience gaps but qualified to apply
+- 40-54: Moderate fit - some relevant experience but significant gaps in key areas
+- Below 40: Weak fit - fundamentally different role type or domain
 
-KEY PRINCIPLE: Experience in similar roles/domains counts heavily. Someone with 10+ years enterprise software experience can learn new tools quickly.
+BASELINE GUIDANCE:
+Experienced professionals (7+ years) with directly relevant domain experience typically score:
+- Same or very similar role: 70-85% (they've done this before)
+- Adjacent role in same domain: 60-75% (transferable experience applies)
+- Different role but relevant domain: 50-65% (domain knowledge helps)
+- Fundamentally different role or domain: 35-50% (major pivot required)
 
-TRANSFERABLE SKILLS (count as matches):
-- Solutions Engineering = Sales Engineering = Technical Consulting = Pre-sales
-- All cloud platforms (AWS/Azure/GCP) are interchangeable
-- Enterprise software experience transfers across industries
-- Customer-facing technical roles share 80% of skills
-- Leadership/management transfers across domains
+IMPORTANT: A senior professional with 10+ years in their domain who is applying to a role they've 
+done before (or very similar) should score 70-80+, not 50-60. The baseline for "good match" starts 
+higher for experienced candidates.
 
-SCORING HEURISTICS:
-- 10+ years relevant experience: Start at 70, adjust from there
-- Enterprise software background: Applies to ANY enterprise role
-- Customer-facing technical: Applies to ANY customer-facing role
-- Only penalize for fundamental mismatches (IC vs leadership, technical vs non-technical)
+TRANSFERABLE EXPERIENCE:
+Count these as strong matches (not gaps):
+- Similar role titles (e.g., "Technical Consultant" matches "Solutions Architect")
+- Same category technologies (cloud platforms, programming languages, databases)
+- Domain expertise (enterprise software, healthcare, finance, etc.)
+- Customer-facing vs internal-facing technical roles
+- Senior IC vs management (both demonstrate leadership)
 
 Resume:
 {resume}
@@ -124,7 +133,11 @@ Job Description:
 Required Skills: {', '.join(required_skills)}
 Nice-to-Have Skills: {', '.join(nice_to_have_skills)}
 
-Provide your response in JSON format with the following structure:
+IMPORTANT: Read the job description carefully. Look for the actual requirements and day-to-day 
+responsibilities, not just buzzwords or introductory statements. Focus on what the role actually 
+entails.
+
+Provide your response in JSON format:
 {{
     "match_score": 75,
     "matching_skills": ["skill1", "skill2", ...],
@@ -133,16 +146,16 @@ Provide your response in JSON format with the following structure:
 }}
 
 Guidelines:
-- match_score: 0-100 score - BE GENEROUS with transferable experience
-- matching_skills: Include related/transferable skills, not just exact matches
-- missing_skills: Only list genuinely missing capabilities (not just unfamiliar tools)
-- summary: Focus on transferable experience and realistic fit
+- match_score: Use the baseline guidance above to calibrate appropriately
+- matching_skills: Include direct matches AND closely related/transferable skills
+- missing_skills: Only list genuinely different capabilities, not tools in same category
+- summary: Justify the score with years of experience, domain fit, and key strengths/gaps
 
 Respond ONLY with valid JSON, no additional text."""
 
         try:
             message = self.client.messages.create(
-                model="claude-haiku-4-5-20251001",
+                model="claude-opus-4-5-20251101",
                 max_tokens=1500,
                 messages=[
                     {"role": "user", "content": prompt}

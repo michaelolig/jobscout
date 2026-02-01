@@ -8,6 +8,9 @@ let currentSort = {
     column: 'created_at',
     direction: 'desc'
 };
+let isChatOpen = false;
+let chatMessages = [];
+let conversationHistory = [];
 
 // Toast notification system
 function showToast(message, type = 'success', duration = 3000) {
@@ -1130,6 +1133,195 @@ function togglePanelDescription() {
     }
 }
 
+// ================================================================
+// Chat Panel
+// ================================================================
+
+function toggleChatPanel() {
+    if (isChatOpen) {
+        closeChatPanel();
+    } else {
+        openChatPanel();
+    }
+}
+
+function openChatPanel() {
+    const panel = document.getElementById('chatPanel');
+    const toggleBtn = document.getElementById('chatToggleBtn');
+
+    panel.classList.add('open');
+    toggleBtn.classList.add('active');
+    document.body.classList.add('chat-open');
+    isChatOpen = true;
+
+    // Add welcome message on first open
+    if (chatMessages.length === 0) {
+        addChatMessage('assistant', "Hi! I'm your JobScout AI assistant. I can help you search for jobs, analyze your applications, and provide career advice. What would you like to do?");
+    }
+
+    // Focus the input after animation
+    setTimeout(() => {
+        document.getElementById('chatInput').focus();
+    }, 300);
+
+    scrollChatToBottom();
+}
+
+function closeChatPanel() {
+    const panel = document.getElementById('chatPanel');
+    const toggleBtn = document.getElementById('chatToggleBtn');
+
+    panel.classList.remove('open');
+    toggleBtn.classList.remove('active');
+    document.body.classList.remove('chat-open');
+    isChatOpen = false;
+}
+
+async function sendChatMessage(event) {
+    event.preventDefault();
+
+    const input = document.getElementById('chatInput');
+    const sendBtn = document.querySelector('.chat-send-btn');
+    const message = input.value.trim();
+
+    if (!message) return;
+
+    // Add user message to UI
+    addChatMessage('user', message);
+    input.value = '';
+
+    // Disable input while processing
+    input.disabled = true;
+    sendBtn.disabled = true;
+
+    showTypingIndicator();
+
+    try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 60000);
+
+        const response = await fetch('/api/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                message: message,
+                conversation_history: conversationHistory,
+            }),
+            signal: controller.signal,
+        });
+
+        clearTimeout(timeoutId);
+        hideTypingIndicator();
+
+        if (!response.ok) {
+            const error = await response.json();
+            throw new Error(error.detail || 'Chat request failed');
+        }
+
+        const data = await response.json();
+
+        // Show tool call indicators
+        if (data.tool_calls && data.tool_calls.length > 0) {
+            for (const tc of data.tool_calls) {
+                addToolCallMessage(tc.tool);
+            }
+        }
+
+        // Add assistant response
+        addChatMessage('assistant', data.response);
+
+        // Track conversation history for context
+        conversationHistory.push({ role: 'user', content: message });
+        conversationHistory.push({ role: 'assistant', content: data.response });
+
+        // Refresh job list if tools modified data
+        if (data.tool_calls && data.tool_calls.length > 0) {
+            await loadJobs();
+        }
+
+    } catch (error) {
+        hideTypingIndicator();
+        if (error.name === 'AbortError') {
+            addChatMessage('assistant', 'Request timed out. Please try again.');
+        } else {
+            addChatMessage('assistant', `Sorry, I encountered an error: ${error.message}`);
+        }
+    } finally {
+        input.disabled = false;
+        sendBtn.disabled = false;
+        input.focus();
+    }
+}
+
+function addChatMessage(role, content) {
+    chatMessages.push({ role, content });
+
+    const messagesContainer = document.getElementById('chatMessages');
+    const messageDiv = document.createElement('div');
+    messageDiv.className = `chat-message chat-message-${role}`;
+    messageDiv.innerHTML = formatChatContent(content);
+    messagesContainer.appendChild(messageDiv);
+
+    scrollChatToBottom();
+}
+
+function formatChatContent(text) {
+    // Safely escape HTML using DOM
+    const div = document.createElement('div');
+    div.textContent = text;
+    let escaped = div.innerHTML;
+
+    // Apply basic markdown formatting on the escaped string
+    escaped = escaped.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+    escaped = escaped.replace(/`(.*?)`/g, '<code>$1</code>');
+    escaped = escaped.replace(/\n/g, '<br>');
+
+    return escaped;
+}
+
+function addToolCallMessage(toolName) {
+    const toolLabels = {
+        'search_jobs': 'Searched for jobs',
+        'add_job_application': 'Added job application',
+        'analyze_job_match': 'Analyzed job match',
+        'list_jobs': 'Retrieved job list',
+        'update_job_status': 'Updated job status',
+    };
+
+    const label = toolLabels[toolName] || `Used ${toolName}`;
+
+    const messagesContainer = document.getElementById('chatMessages');
+    const toolDiv = document.createElement('div');
+    toolDiv.className = 'chat-tool-call';
+    toolDiv.textContent = label;
+    messagesContainer.appendChild(toolDiv);
+    scrollChatToBottom();
+}
+
+function showTypingIndicator() {
+    const messagesContainer = document.getElementById('chatMessages');
+    const typingDiv = document.createElement('div');
+    typingDiv.id = 'chatTypingIndicator';
+    typingDiv.className = 'chat-message chat-message-assistant';
+    typingDiv.innerHTML = '<span class="chat-typing-dots"><span></span><span></span><span></span></span>';
+    messagesContainer.appendChild(typingDiv);
+    scrollChatToBottom();
+}
+
+function hideTypingIndicator() {
+    const indicator = document.getElementById('chatTypingIndicator');
+    if (indicator) indicator.remove();
+}
+
+function scrollChatToBottom() {
+    const messagesContainer = document.getElementById('chatMessages');
+    if (messagesContainer) {
+        requestAnimationFrame(() => {
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        });
+    }
+}
+
 // Toggle filter on/off
 function toggleFilter(status) {
     const btn = document.getElementById(`filter-${status}`);
@@ -1435,16 +1627,25 @@ async function executeClearData() {
         resumeUpdatedAt = null;
         await fetchResumeTimestamp();
 
+        // Reset chat state
+        chatMessages = [];
+        conversationHistory = [];
+        document.getElementById('chatMessages').innerHTML = '';
+
         await loadJobs();
     } catch (error) {
         showToast('Error clearing data: ' + error.message, 'error');
     }
 }
 
-// Close detail panel on ESC key
+// Close panels on ESC key (chat first, then detail)
 document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && activePanelJobId !== null) {
-        closeDetailPanel();
+    if (e.key === 'Escape') {
+        if (isChatOpen) {
+            closeChatPanel();
+        } else if (activePanelJobId !== null) {
+            closeDetailPanel();
+        }
     }
 });
 
@@ -1456,6 +1657,8 @@ document.addEventListener('click', (e) => {
         if (e.target.closest('tr[id^="main-row-"]')) return;
         if (e.target.closest('.modal-backdrop')) return;
         if (e.target.closest('.modal-content')) return;
+        if (e.target.closest('#chatPanel')) return;
+        if (e.target.closest('#chatToggleBtn')) return;
         closeDetailPanel();
     }
 });
